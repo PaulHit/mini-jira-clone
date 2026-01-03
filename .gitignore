@@ -1,0 +1,12 @@
+# Ignore dependency folders
+node_modules/
+**/node_modules/
+
+# Ignore environment variables (Secrets)
+.env
+**/.env
+
+# Ignore system files
+.DS_Store
+dist/
+build/
