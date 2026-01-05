@@ -35,7 +35,7 @@ app.post("/tickets", async (req, res) => {
 	try {
 		const { title, description, priority, assignee } = req.body;
 		const newTicket = await pool.query(
-			'INSERT INTO tickets (title, description, status, priority, assignee) VALUES ($1, $2, "todo", $3, $4) RETURNING *',
+			"INSERT INTO tickets (title, description, status, priority, assignee) VALUES ($1, $2, 'todo', $3, $4) RETURNING *",
 			[title, description, priority, assignee]
 		);
 		res.json(newTicket.rows[0]);
