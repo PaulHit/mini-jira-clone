@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
+// --- COMPONENTS ---
+
 const TicketCard = ({ ticket }) => {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({
 		id: ticket.id.toString(),
@@ -40,9 +42,7 @@ const TicketCard = ({ ticket }) => {
 };
 
 const Column = ({ title, status, tickets }) => {
-	const { setNodeRef } = useDroppable({
-		id: status,
-	});
+	const { setNodeRef } = useDroppable({ id: status });
 
 	return (
 		<div className="flex-1 min-w-[300px] bg-gray-100 p-4 rounded-lg mr-4">
@@ -58,8 +58,20 @@ const Column = ({ title, status, tickets }) => {
 	);
 };
 
+// --- MAIN APP ---
+
 function App() {
 	const [tickets, setTickets] = useState([]);
+	const [filter, setFilter] = useState("all");
+
+	// Modal State
+	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [newTicket, setNewTicket] = useState({
+		title: "",
+		description: "",
+		priority: "medium",
+		assignee: "",
+	});
 
 	useEffect(() => {
 		fetchTickets();
@@ -76,7 +88,6 @@ function App() {
 
 	const handleDragEnd = async (event) => {
 		const { active, over } = event;
-
 		if (!over) return;
 
 		const ticketId = active.id;
@@ -92,14 +103,28 @@ function App() {
 			await axios.put(`http://localhost:5001/tickets/${ticketId}/status`, {
 				status: newStatus,
 			});
-			console.log("Status updated successfully!");
 		} catch (error) {
-			console.error("Failed to update ticket status: ", error);
-			alert("Failed to save change to server. Check console.");
+			console.error("Failed to update status:", error);
 		}
 	};
 
-	const [filter, setFilter] = useState("all");
+	// Create Ticket Function
+	const handleCreateTicket = async (e) => {
+		e.preventDefault(); // Stop page reload
+		try {
+			const res = await axios.post("http://localhost:5001/tickets", newTicket);
+			setTickets([...tickets, res.data]); // Add new ticket to UI instantly
+			setIsModalOpen(false); // Close modal
+			setNewTicket({
+				title: "",
+				description: "",
+				priority: "medium",
+				assignee: "",
+			}); // Reset form
+		} catch (error) {
+			console.error("Error creating ticket:", error);
+		}
+	};
 
 	const filteredTickets = tickets.filter((t) =>
 		filter === "all" ? true : t.priority === filter
@@ -107,22 +132,32 @@ function App() {
 
 	return (
 		<div className="p-10 h-screen bg-gray-200">
+			{/* Header */}
 			<div className="flex justify-between items-center mb-8">
 				<h1 className="text-3xl font-bold text-gray-800">Mini-Jira Board</h1>
 
-				{}
-				<select
-					className="p-2 rounded border border-gray-300"
-					onChange={(e) => setFilter(e.target.value)}
-				>
-					<option value="all">All Priorities</option>
-					<option value="critical">Critical</option>
-					<option value="high">High</option>
-					<option value="medium">Medium</option>
-					<option value="low">Low</option>
-				</select>
+				<div className="flex gap-4">
+					<select
+						className="p-2 rounded border border-gray-300"
+						onChange={(e) => setFilter(e.target.value)}
+					>
+						<option value="all">All Priorities</option>
+						<option value="critical">Critical</option>
+						<option value="high">High</option>
+						<option value="medium">Medium</option>
+						<option value="low">Low</option>
+					</select>
+
+					<button
+						onClick={() => setIsModalOpen(true)}
+						className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 font-bold"
+					>
+						+ New Ticket
+					</button>
+				</div>
 			</div>
 
+			{/* Board */}
 			<DndContext onDragEnd={handleDragEnd}>
 				<div className="flex flex-row overflow-x-auto">
 					<Column
@@ -142,6 +177,71 @@ function App() {
 					/>
 				</div>
 			</DndContext>
+
+			{/* Modal Popup */}
+			{isModalOpen && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center">
+					<div className="bg-white p-6 rounded-lg w-96 shadow-xl">
+						<h2 className="text-xl font-bold mb-4">Create New Ticket</h2>
+						<form onSubmit={handleCreateTicket}>
+							<input
+								type="text"
+								placeholder="Title"
+								className="w-full p-2 mb-2 border rounded"
+								required
+								value={newTicket.title}
+								onChange={(e) =>
+									setNewTicket({ ...newTicket, title: e.target.value })
+								}
+							/>
+							<textarea
+								placeholder="Description"
+								className="w-full p-2 mb-2 border rounded"
+								value={newTicket.description}
+								onChange={(e) =>
+									setNewTicket({ ...newTicket, description: e.target.value })
+								}
+							/>
+							<select
+								className="w-full p-2 mb-2 border rounded"
+								value={newTicket.priority}
+								onChange={(e) =>
+									setNewTicket({ ...newTicket, priority: e.target.value })
+								}
+							>
+								<option value="low">Low</option>
+								<option value="medium">Medium</option>
+								<option value="high">High</option>
+								<option value="critical">Critical</option>
+							</select>
+							<input
+								type="text"
+								placeholder="Assignee (e.g. Paul)"
+								className="w-full p-2 mb-4 border rounded"
+								value={newTicket.assignee}
+								onChange={(e) =>
+									setNewTicket({ ...newTicket, assignee: e.target.value })
+								}
+							/>
+							<div className="flex justify-end gap-2">
+								<button
+									type="button"
+									onClick={() => setIsModalOpen(false)}
+									className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
+								>
+									Cancel
+								</button>
+								<button
+									type="submit"
+									className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+								>
+									Create
+								</button>
+							</div>
+						</form>
+					</div>
+				</div>
+			)}
 		</div>
 	);
 }
