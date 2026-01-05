@@ -16,10 +16,12 @@ const TicketCard = ({ ticket }) => {
 
 	const priorityColor =
 		ticket.priority === "critical"
-			? "bg-red-100 border-red-500"
+			? "bg-red-50 border-red-500 text-red-700"
 			: ticket.priority === "high"
-				? "bg-orange-100 border-orange-500"
-				: "bg-blue-50 border-blue-300";
+				? "bg-orange-50 border-orange-500 text-orange-700"
+				: ticket.priority === "medium"
+					? "bg-blue-50 border-blue-500 text-blue-700"
+					: "bg-gray-50 border-gray-400 text-gray-700";
 
 	return (
 		<div
