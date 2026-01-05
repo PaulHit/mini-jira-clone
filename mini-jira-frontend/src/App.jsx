@@ -16,7 +16,9 @@ const PRIORITY_MAP = {
 	low: 4,
 };
 
-const TicketCard = ({ ticket, onDelete }) => {
+// --- COMPONENTS ---
+
+const TicketCard = ({ ticket, onDelete, onClick }) => {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({
 		id: ticket.id.toString(),
 		data: { ...ticket },
@@ -41,7 +43,8 @@ const TicketCard = ({ ticket, onDelete }) => {
 			style={style}
 			{...listeners}
 			{...attributes}
-			className={`relative group p-4 mb-3 rounded shadow-sm border-l-4 cursor-grab bg-white ${priorityColor}`}
+			onClick={() => onClick(ticket)}
+			className={`relative group p-4 mb-3 rounded shadow-sm border-l-4 cursor-pointer bg-white ${priorityColor}`}
 		>
 			{/* Delete Button */}
 			<button
@@ -78,7 +81,7 @@ const TicketCard = ({ ticket, onDelete }) => {
 	);
 };
 
-const Column = ({ title, status, tickets, onDeleteTicket }) => {
+const Column = ({ title, status, tickets, onDeleteTicket, onEditTicket }) => {
 	const { setNodeRef } = useDroppable({ id: status });
 
 	return (
@@ -92,6 +95,7 @@ const Column = ({ title, status, tickets, onDeleteTicket }) => {
 						key={ticket.id}
 						ticket={ticket}
 						onDelete={onDeleteTicket}
+						onClick={onEditTicket}
 					/>
 				))}
 			</div>
@@ -99,11 +103,15 @@ const Column = ({ title, status, tickets, onDeleteTicket }) => {
 	);
 };
 
+// --- MAIN APP ---
+
 function App() {
 	const [tickets, setTickets] = useState([]);
 	const [filter, setFilter] = useState("all");
 
-	const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+	// Modal State (Used for both Create and Edit)
+	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [editingTicketId, setEditingTicketId] = useState(null); // Null = Create Mode, ID = Edit Mode
 	const [newTicket, setNewTicket] = useState({
 		title: "",
 		description: "",
@@ -111,6 +119,7 @@ function App() {
 		assignee: "",
 	});
 
+	// Delete Modal State
 	const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 	const [ticketToDelete, setTicketToDelete] = useState(null);
 
@@ -150,12 +159,53 @@ function App() {
 		}
 	};
 
-	const handleCreateTicket = async (e) => {
+	// Open Modal for Creating (Reset form)
+	const handleOpenCreateModal = () => {
+		setEditingTicketId(null);
+		setNewTicket({
+			title: "",
+			description: "",
+			priority: "medium",
+			assignee: "",
+		});
+		setIsModalOpen(true);
+	};
+
+	// Open Modal for Editing (Fill form)
+	const handleEditClick = (ticket) => {
+		setEditingTicketId(ticket.id);
+		setNewTicket({
+			title: ticket.title,
+			description: ticket.description,
+			priority: ticket.priority,
+			assignee: ticket.assignee,
+		});
+		setIsModalOpen(true);
+	};
+
+	// Unified Save Function (Handles both Create and Edit)
+	const handleSaveTicket = async (e) => {
 		e.preventDefault();
 		try {
-			const res = await axios.post("http://localhost:5001/tickets", newTicket);
-			setTickets([...tickets, res.data]);
-			setIsCreateModalOpen(false);
+			if (editingTicketId) {
+				// --- EDIT MODE ---
+				const res = await axios.put(
+					`http://localhost:5001/tickets/${editingTicketId}`,
+					newTicket
+				);
+				setTickets((prev) =>
+					prev.map((t) => (t.id === editingTicketId ? res.data : t))
+				);
+			} else {
+				const res = await axios.post(
+					"http://localhost:5001/tickets",
+					newTicket
+				);
+				setTickets([...tickets, res.data]);
+			}
+
+			setIsModalOpen(false);
+			setEditingTicketId(null);
 			setNewTicket({
 				title: "",
 				description: "",
@@ -163,7 +213,7 @@ function App() {
 				assignee: "",
 			});
 		} catch (error) {
-			console.error("Error creating ticket:", error);
+			console.error("Error saving ticket:", error);
 		}
 	};
 
@@ -177,8 +227,8 @@ function App() {
 		try {
 			await axios.delete(`http://localhost:5001/tickets/${ticketToDelete}`);
 			setTickets((prev) => prev.filter((t) => t.id !== ticketToDelete));
-			setIsDeleteModalOpen(false); // Close modal
-			setTicketToDelete(null); // Reset ID
+			setIsDeleteModalOpen(false);
+			setTicketToDelete(null);
 		} catch (error) {
 			console.error("Error deleting ticket:", error);
 			alert("Failed to delete ticket");
@@ -208,7 +258,7 @@ function App() {
 						<option value="low">Low</option>
 					</select>
 					<button
-						onClick={() => setIsCreateModalOpen(true)}
+						onClick={handleOpenCreateModal}
 						className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 font-bold cursor-pointer"
 					>
 						+ New Ticket
@@ -223,28 +273,33 @@ function App() {
 						status="todo"
 						tickets={filteredTickets.filter((t) => t.status === "todo")}
 						onDeleteTicket={confirmDelete}
+						onEditTicket={handleEditClick}
 					/>
 					<Column
 						title="In Progress"
 						status="inprogress"
 						tickets={filteredTickets.filter((t) => t.status === "inprogress")}
 						onDeleteTicket={confirmDelete}
+						onEditTicket={handleEditClick}
 					/>
 					<Column
 						title="Done"
 						status="done"
 						tickets={filteredTickets.filter((t) => t.status === "done")}
 						onDeleteTicket={confirmDelete}
+						onEditTicket={handleEditClick}
 					/>
 				</div>
 			</DndContext>
 
-			{/* CREATE TICKET MODAL */}
-			{isCreateModalOpen && (
+			{/* UNIFIED CREATE/EDIT MODAL */}
+			{isModalOpen && (
 				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
 					<div className="bg-white p-6 rounded-lg w-96 shadow-xl">
-						<h2 className="text-xl font-bold mb-4">Create New Ticket</h2>
-						<form onSubmit={handleCreateTicket}>
+						<h2 className="text-xl font-bold mb-4">
+							{editingTicketId ? "Edit Ticket" : "Create New Ticket"}
+						</h2>
+						<form onSubmit={handleSaveTicket}>
 							<input
 								type="text"
 								placeholder="Title"
@@ -287,7 +342,7 @@ function App() {
 							<div className="flex justify-end gap-2">
 								<button
 									type="button"
-									onClick={() => setIsCreateModalOpen(false)}
+									onClick={() => setIsModalOpen(false)}
 									className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded cursor-pointer"
 								>
 									Cancel
@@ -296,7 +351,7 @@ function App() {
 									type="submit"
 									className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
 								>
-									Create
+									{editingTicketId ? "Save Changes" : "Create"}
 								</button>
 							</div>
 						</form>

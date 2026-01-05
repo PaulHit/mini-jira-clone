@@ -6,11 +6,9 @@ require("dotenv").config();
 const app = express();
 const port = 5001;
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// Database Connection
 const pool = new Pool({
 	user: process.env.DB_USER || "postgres",
 	host: process.env.DB_HOST || "localhost",
@@ -21,19 +19,18 @@ const pool = new Pool({
 
 app.get("/tickets", async (req, res) => {
 	try {
-		const allTickets = await pool.query(
-			`SELECT * FROM tickets
-			 ORDER BY
-				CASE
-					WHEN priority = 'critical' THEN 1
-					WHEN priority = 'high' THEN 2
-					WHEN priority = 'medium' THEN 3
-					WHEN priority = 'low' THEN 4
-					ELSE 5
-				END ASC,
-				created_at DESC
-			`
-		);
+		const allTickets = await pool.query(`
+      SELECT * FROM tickets 
+      ORDER BY 
+        CASE 
+          WHEN priority = 'critical' THEN 1
+          WHEN priority = 'high' THEN 2
+          WHEN priority = 'medium' THEN 3
+          WHEN priority = 'low' THEN 4
+          ELSE 5
+        END ASC,
+        created_at DESC
+    `);
 		res.json(allTickets.rows);
 	} catch (err) {
 		console.error(err.message);
@@ -80,6 +77,23 @@ app.delete("/tickets/:id", async (req, res) => {
 		const { id } = req.params;
 		await pool.query("DELETE FROM tickets WHERE id = $1", [id]);
 		res.json({ message: "Ticket deleted successfully" });
+	} catch (err) {
+		console.error(err.message);
+		res.status(500).send("Server Error");
+	}
+});
+
+app.put("/tickets/:id", async (req, res) => {
+	try {
+		const { id } = req.params;
+		const { title, description, priority, assignee } = req.body;
+
+		const updateTicket = await pool.query(
+			"UPDATE tickets SET title = $1, description = $2, priority = $3, assignee = $4 WHERE id = $5 RETURNING *",
+			[title, description, priority, assignee, id]
+		);
+
+		res.json(updateTicket.rows[0]);
 	} catch (err) {
 		console.error(err.message);
 		res.status(500).send("Server Error");
