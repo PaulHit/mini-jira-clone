@@ -75,6 +75,17 @@ app.put("/tickets/:id/status", async (req, res) => {
 	}
 });
 
+app.delete("/tickets/:id", async (req, res) => {
+	try {
+		const { id } = req.params;
+		await pool.query("DELETE FROM tickets WHERE id = $1", [id]);
+		res.json({ message: "Ticket deleted successfully" });
+	} catch (err) {
+		console.error(err.message);
+		res.status(500).send("Server Error");
+	}
+});
+
 app.listen(port, () => {
 	console.log(`Server running on port ${port}`);
 });

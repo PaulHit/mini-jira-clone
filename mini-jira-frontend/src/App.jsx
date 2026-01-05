@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
-import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
+import {
+	DndContext,
+	useDraggable,
+	useDroppable,
+	PointerSensor,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
 
 const PRIORITY_MAP = {
 	critical: 1,
@@ -9,16 +16,14 @@ const PRIORITY_MAP = {
 	low: 4,
 };
 
-const TicketCard = ({ ticket }) => {
+const TicketCard = ({ ticket, onDelete }) => {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({
 		id: ticket.id.toString(),
 		data: { ...ticket },
 	});
 
 	const style = transform
-		? {
-				transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
-			}
+		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
 		: undefined;
 
 	const priorityColor =
@@ -36,11 +41,36 @@ const TicketCard = ({ ticket }) => {
 			style={style}
 			{...listeners}
 			{...attributes}
-			className={`p-4 mb-3 rounded shadow-sm border-l-4 cursor-grab bg-white ${priorityColor}`}
+			className={`relative group p-4 mb-3 rounded shadow-sm border-l-4 cursor-grab bg-white ${priorityColor}`}
 		>
-			<h4 className="font-bold text-gray-800">{ticket.title}</h4>
-			<p className="text-sm text-gray-600 mb-2">{ticket.description}</p>
-			<div className="flex justify-between text-xs text-gray-500">
+			{/* Delete Button */}
+			<button
+				onPointerDown={(e) => e.stopPropagation()}
+				onClick={(e) => {
+					e.stopPropagation();
+					onDelete(ticket.id);
+				}}
+				className="absolute top-2 right-2 text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity z-10 cursor-pointer"
+				title="Delete Ticket"
+			>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					fill="none"
+					viewBox="0 0 24 24"
+					strokeWidth={1.5}
+					stroke="currentColor"
+					className="w-5 h-5"
+				>
+					<path
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
+					/>
+				</svg>
+			</button>
+			<h4 className="font-bold pr-6">{ticket.title}</h4>
+			<p className="text-sm opacity-80 mb-2">{ticket.description}</p>
+			<div className="flex justify-between text-xs opacity-70">
 				<span>{ticket.assignee}</span>
 				<span className="uppercase font-semibold">{ticket.priority}</span>
 			</div>
@@ -48,7 +78,7 @@ const TicketCard = ({ ticket }) => {
 	);
 };
 
-const Column = ({ title, status, tickets }) => {
+const Column = ({ title, status, tickets, onDeleteTicket }) => {
 	const { setNodeRef } = useDroppable({ id: status });
 
 	return (
@@ -58,7 +88,11 @@ const Column = ({ title, status, tickets }) => {
 			</h2>
 			<div ref={setNodeRef} className="min-h-[500px]">
 				{tickets.map((ticket) => (
-					<TicketCard key={ticket.id} ticket={ticket} />
+					<TicketCard
+						key={ticket.id}
+						ticket={ticket}
+						onDelete={onDeleteTicket}
+					/>
 				))}
 			</div>
 		</div>
@@ -69,13 +103,20 @@ function App() {
 	const [tickets, setTickets] = useState([]);
 	const [filter, setFilter] = useState("all");
 
-	const [isModalOpen, setIsModalOpen] = useState(false);
+	const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 	const [newTicket, setNewTicket] = useState({
 		title: "",
 		description: "",
 		priority: "medium",
 		assignee: "",
 	});
+
+	const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+	const [ticketToDelete, setTicketToDelete] = useState(null);
+
+	const sensors = useSensors(
+		useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+	);
 
 	useEffect(() => {
 		fetchTickets();
@@ -93,16 +134,13 @@ function App() {
 	const handleDragEnd = async (event) => {
 		const { active, over } = event;
 		if (!over) return;
-
 		const ticketId = active.id;
 		const newStatus = over.id;
-
 		setTickets((prev) =>
 			prev.map((t) =>
 				t.id.toString() === ticketId ? { ...t, status: newStatus } : t
 			)
 		);
-
 		try {
 			await axios.put(`http://localhost:5001/tickets/${ticketId}/status`, {
 				status: newStatus,
@@ -117,7 +155,7 @@ function App() {
 		try {
 			const res = await axios.post("http://localhost:5001/tickets", newTicket);
 			setTickets([...tickets, res.data]);
-			setIsModalOpen(false);
+			setIsCreateModalOpen(false);
 			setNewTicket({
 				title: "",
 				description: "",
@@ -129,20 +167,35 @@ function App() {
 		}
 	};
 
+	const confirmDelete = (id) => {
+		setTicketToDelete(id);
+		setIsDeleteModalOpen(true);
+	};
+
+	const executeDelete = async () => {
+		if (!ticketToDelete) return;
+		try {
+			await axios.delete(`http://localhost:5001/tickets/${ticketToDelete}`);
+			setTickets((prev) => prev.filter((t) => t.id !== ticketToDelete));
+			setIsDeleteModalOpen(false); // Close modal
+			setTicketToDelete(null); // Reset ID
+		} catch (error) {
+			console.error("Error deleting ticket:", error);
+			alert("Failed to delete ticket");
+		}
+	};
+
 	const sortedTickets = [...tickets].sort((a, b) => {
 		return (PRIORITY_MAP[a.priority] || 5) - (PRIORITY_MAP[b.priority] || 5);
 	});
-
 	const filteredTickets = sortedTickets.filter((t) =>
 		filter === "all" ? true : t.priority === filter
 	);
 
 	return (
 		<div className="p-10 h-screen bg-gray-200">
-			{/* Header */}
 			<div className="flex justify-between items-center mb-8">
 				<h1 className="text-3xl font-bold text-gray-800">Mini-Jira Board</h1>
-
 				<div className="flex gap-4">
 					<select
 						className="p-2 rounded border border-gray-300"
@@ -154,40 +207,41 @@ function App() {
 						<option value="medium">Medium</option>
 						<option value="low">Low</option>
 					</select>
-
 					<button
-						onClick={() => setIsModalOpen(true)}
-						className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 font-bold"
+						onClick={() => setIsCreateModalOpen(true)}
+						className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 font-bold cursor-pointer"
 					>
 						+ New Ticket
 					</button>
 				</div>
 			</div>
 
-			{/* Board */}
-			<DndContext onDragEnd={handleDragEnd}>
+			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
 				<div className="flex flex-row overflow-x-auto">
 					<Column
 						title="To Do"
 						status="todo"
 						tickets={filteredTickets.filter((t) => t.status === "todo")}
+						onDeleteTicket={confirmDelete}
 					/>
 					<Column
 						title="In Progress"
 						status="inprogress"
 						tickets={filteredTickets.filter((t) => t.status === "inprogress")}
+						onDeleteTicket={confirmDelete}
 					/>
 					<Column
 						title="Done"
 						status="done"
 						tickets={filteredTickets.filter((t) => t.status === "done")}
+						onDeleteTicket={confirmDelete}
 					/>
 				</div>
 			</DndContext>
 
-			{/* Modal Popup */}
-			{isModalOpen && (
-				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center">
+			{/* CREATE TICKET MODAL */}
+			{isCreateModalOpen && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
 					<div className="bg-white p-6 rounded-lg w-96 shadow-xl">
 						<h2 className="text-xl font-bold mb-4">Create New Ticket</h2>
 						<form onSubmit={handleCreateTicket}>
@@ -223,7 +277,7 @@ function App() {
 							</select>
 							<input
 								type="text"
-								placeholder="Assignee (e.g. Paul)"
+								placeholder="Assignee"
 								className="w-full p-2 mb-4 border rounded"
 								value={newTicket.assignee}
 								onChange={(e) =>
@@ -233,19 +287,48 @@ function App() {
 							<div className="flex justify-end gap-2">
 								<button
 									type="button"
-									onClick={() => setIsModalOpen(false)}
-									className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
+									onClick={() => setIsCreateModalOpen(false)}
+									className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded cursor-pointer"
 								>
 									Cancel
 								</button>
 								<button
 									type="submit"
-									className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+									className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
 								>
 									Create
 								</button>
 							</div>
 						</form>
+					</div>
+				</div>
+			)}
+
+			{/* DELETE CONFIRMATION MODAL */}
+			{isDeleteModalOpen && (
+				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+					<div className="bg-white p-6 rounded-lg w-96 shadow-xl border-l-4 border-red-500">
+						<h2 className="text-xl font-bold mb-2 text-gray-800">
+							Delete Ticket?
+						</h2>
+						<p className="text-gray-600 mb-6">
+							Are you sure you want to delete this ticket? This action cannot be
+							undone.
+						</p>
+						<div className="flex justify-end gap-2">
+							<button
+								onClick={() => setIsDeleteModalOpen(false)}
+								className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded font-medium cursor-pointer"
+							>
+								Cancel
+							</button>
+							<button
+								onClick={executeDelete}
+								className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 font-bold cursor-pointer"
+							>
+								Yes, Delete
+							</button>
+						</div>
 					</div>
 				</div>
 			)}
