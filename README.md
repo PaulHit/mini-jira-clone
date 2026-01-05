@@ -1,13 +1,18 @@
 # 🎯 Mini-Jira (Issue Tracker)
 
-A full-stack Kanban board application that demonstrates enterprise workflow understanding. This project replicates the core functionality of Jira/Trello, featuring drag-and-drop task management, priority filtering, and a persistent SQL database connection.
+A full-stack Kanban board application that demonstrates enterprise workflow understanding. This project replicates the core functionality of Jira/Trello, featuring drag-and-drop task management, smart priority sorting, and a persistent SQL database connection.
+
+![Project Status](https://img.shields.io/badge/status-active-success)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
 ## ✨ Key Features
 
 - **Interactive Kanban Board:** Drag and drop tasks between "To Do," "In Progress," and "Done" columns using `@dnd-kit`.
-- **Real-time Persistence:** Updates are optimistically rendered in the UI and instantly synced to a PostgreSQL database.
-- **Priority Filtering:** Filter tasks by Critical, High, Medium, or Low priority.
-- **RESTful API:** Custom Node.js/Express backend handling CRUD operations.
+- **Full CRUD Management:** Users can Create, Read, Update (details & status), and Delete tickets.
+- **Smart Priority Sorting:** Tickets automatically sort themselves within columns based on importance (Critical → Low).
+- **Polished UI/UX:** Features a "Glassmorphism" design with blurred modal overlays and professional "Traffic Light" priority coloring.
+- **Safe Deletion:** Includes a custom confirmation modal to prevent accidental data loss.
+- **Real-time Persistence:** Updates are optimistically rendered in the UI for instant feedback and synced to a PostgreSQL database.
 
 ## 🛠 Tech Stack
 
@@ -57,7 +62,7 @@ CREATE TABLE tickets (
 
 ### 2. Backend Setup
 
-The backend runs on **Port 5001** (to avoid conflicts with macOS AirPlay Service on 5000).
+The backend runs on **Port 5001**
 
 1. Navigate to the backend folder: `cd mini-jira-backend`
 2. Install dependencies: `npm install`
@@ -82,7 +87,10 @@ DB_NAME=minijira
 
 ## 🔮 Future Roadmap
 
+- [x] **Core Kanban:** Drag & Drop functionality.
+- [x] **Database Integration:** Persistent PostgreSQL storage.
+- [x] **Smart Sorting:** Auto-sort tasks by priority level.
+- [x] **Create Ticket UI:** Modal form to add new tasks.
+- [x] **Edit & Delete:** Ability to modify details or remove tickets with safety checks.
 - [ ] **Deployment:** Host Backend on Render/Railway and Frontend on Vercel.
-- [ ] **Create Ticket UI:** Add a modal form to create new tickets directly from the board.
 - [ ] **User Auth:** Add login/signup functionality.
-- [ ] **Edit & Delete:** Allow users to edit ticket details or delete them.
