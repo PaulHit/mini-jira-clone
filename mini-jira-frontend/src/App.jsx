@@ -2,6 +2,13 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
+const PRIORITY_MAP = {
+	critical: 1,
+	high: 2,
+	medium: 3,
+	low: 4,
+};
+
 const TicketCard = ({ ticket }) => {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({
 		id: ticket.id.toString(),
@@ -122,7 +129,11 @@ function App() {
 		}
 	};
 
-	const filteredTickets = tickets.filter((t) =>
+	const sortedTickets = [...tickets].sort((a, b) => {
+		return (PRIORITY_MAP[a.priority] || 5) - (PRIORITY_MAP[b.priority] || 5);
+	});
+
+	const filteredTickets = sortedTickets.filter((t) =>
 		filter === "all" ? true : t.priority === filter
 	);
 

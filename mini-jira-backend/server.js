@@ -22,7 +22,17 @@ const pool = new Pool({
 app.get("/tickets", async (req, res) => {
 	try {
 		const allTickets = await pool.query(
-			"SELECT * FROM tickets ORDER BY id ASC"
+			`SELECT * FROM tickets
+			 ORDER BY
+				CASE
+					WHEN priority = 'critical' THEN 1
+					WHEN priority = 'high' THEN 2
+					WHEN priority = 'medium' THEN 3
+					WHEN priority = 'low' THEN 4
+					ELSE 5
+				END ASC,
+				created_at DESC
+			`
 		);
 		res.json(allTickets.rows);
 	} catch (err) {
