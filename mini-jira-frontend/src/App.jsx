@@ -2,8 +2,6 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 
-// --- COMPONENTS ---
-
 const TicketCard = ({ ticket }) => {
 	const { attributes, listeners, setNodeRef, transform } = useDraggable({
 		id: ticket.id.toString(),
@@ -58,13 +56,10 @@ const Column = ({ title, status, tickets }) => {
 	);
 };
 
-// --- MAIN APP ---
-
 function App() {
 	const [tickets, setTickets] = useState([]);
 	const [filter, setFilter] = useState("all");
 
-	// Modal State
 	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [newTicket, setNewTicket] = useState({
 		title: "",
@@ -108,19 +103,18 @@ function App() {
 		}
 	};
 
-	// Create Ticket Function
 	const handleCreateTicket = async (e) => {
-		e.preventDefault(); // Stop page reload
+		e.preventDefault();
 		try {
 			const res = await axios.post("http://localhost:5001/tickets", newTicket);
-			setTickets([...tickets, res.data]); // Add new ticket to UI instantly
-			setIsModalOpen(false); // Close modal
+			setTickets([...tickets, res.data]);
+			setIsModalOpen(false);
 			setNewTicket({
 				title: "",
 				description: "",
 				priority: "medium",
 				assignee: "",
-			}); // Reset form
+			});
 		} catch (error) {
 			console.error("Error creating ticket:", error);
 		}
