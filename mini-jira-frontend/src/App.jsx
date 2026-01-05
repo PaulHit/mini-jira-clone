@@ -109,9 +109,9 @@ function App() {
 	const [tickets, setTickets] = useState([]);
 	const [filter, setFilter] = useState("all");
 
-	// Modal State (Used for both Create and Edit)
+	// Modal State
 	const [isModalOpen, setIsModalOpen] = useState(false);
-	const [editingTicketId, setEditingTicketId] = useState(null); // Null = Create Mode, ID = Edit Mode
+	const [editingTicketId, setEditingTicketId] = useState(null);
 	const [newTicket, setNewTicket] = useState({
 		title: "",
 		description: "",
@@ -159,7 +159,6 @@ function App() {
 		}
 	};
 
-	// Open Modal for Creating (Reset form)
 	const handleOpenCreateModal = () => {
 		setEditingTicketId(null);
 		setNewTicket({
@@ -171,7 +170,6 @@ function App() {
 		setIsModalOpen(true);
 	};
 
-	// Open Modal for Editing (Fill form)
 	const handleEditClick = (ticket) => {
 		setEditingTicketId(ticket.id);
 		setNewTicket({
@@ -183,12 +181,10 @@ function App() {
 		setIsModalOpen(true);
 	};
 
-	// Unified Save Function (Handles both Create and Edit)
 	const handleSaveTicket = async (e) => {
 		e.preventDefault();
 		try {
 			if (editingTicketId) {
-				// --- EDIT MODE ---
 				const res = await axios.put(
 					`http://localhost:5001/tickets/${editingTicketId}`,
 					newTicket
@@ -203,7 +199,6 @@ function App() {
 				);
 				setTickets([...tickets, res.data]);
 			}
-
 			setIsModalOpen(false);
 			setEditingTicketId(null);
 			setNewTicket({
@@ -294,7 +289,7 @@ function App() {
 
 			{/* UNIFIED CREATE/EDIT MODAL */}
 			{isModalOpen && (
-				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+				<div className="fixed inset-0 bg-black/20 backdrop-blur-[1px] flex justify-center items-center z-50">
 					<div className="bg-white p-6 rounded-lg w-96 shadow-xl">
 						<h2 className="text-xl font-bold mb-4">
 							{editingTicketId ? "Edit Ticket" : "Create New Ticket"}
@@ -361,7 +356,7 @@ function App() {
 
 			{/* DELETE CONFIRMATION MODAL */}
 			{isDeleteModalOpen && (
-				<div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+				<div className="fixed inset-0 bg-black/20 backdrop-blur-[1px] flex justify-center items-center z-50">
 					<div className="bg-white p-6 rounded-lg w-96 shadow-xl border-l-4 border-red-500">
 						<h2 className="text-xl font-bold mb-2 text-gray-800">
 							Delete Ticket?
