@@ -9,6 +9,8 @@ import {
 	useSensors,
 } from "@dnd-kit/core";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5001";
+
 const PRIORITY_MAP = {
 	critical: 1,
 	high: 2,
@@ -133,7 +135,7 @@ function App() {
 
 	const fetchTickets = async () => {
 		try {
-			const res = await axios.get("http://localhost:5001/tickets");
+			const res = await axios.get(`${API_URL}/tickets`);
 			setTickets(res.data);
 		} catch (error) {
 			console.error("Error fetching tickets:", error);
@@ -151,9 +153,7 @@ function App() {
 			)
 		);
 		try {
-			await axios.put(`http://localhost:5001/tickets/${ticketId}/status`, {
-				status: newStatus,
-			});
+			await axios.put(`${API_URL}/tickets/${ticketId}/status`);
 		} catch (error) {
 			console.error("Failed to update status:", error);
 		}
@@ -186,17 +186,14 @@ function App() {
 		try {
 			if (editingTicketId) {
 				const res = await axios.put(
-					`http://localhost:5001/tickets/${editingTicketId}`,
+					`${API_URL}/tickets/${editingTicketId}`,
 					newTicket
 				);
 				setTickets((prev) =>
 					prev.map((t) => (t.id === editingTicketId ? res.data : t))
 				);
 			} else {
-				const res = await axios.post(
-					"http://localhost:5001/tickets",
-					newTicket
-				);
+				const res = await axios.post(`${API_URL}/tickets`, newTicket);
 				setTickets([...tickets, res.data]);
 			}
 			setIsModalOpen(false);
@@ -220,7 +217,7 @@ function App() {
 	const executeDelete = async () => {
 		if (!ticketToDelete) return;
 		try {
-			await axios.delete(`http://localhost:5001/tickets/${ticketToDelete}`);
+			await axios.delete(`${API_URL}/tickets/${ticketToDelete}`);
 			setTickets((prev) => prev.filter((t) => t.id !== ticketToDelete));
 			setIsDeleteModalOpen(false);
 			setTicketToDelete(null);
